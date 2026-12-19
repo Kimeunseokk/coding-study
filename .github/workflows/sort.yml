@@ -1,0 +1,46 @@
+# BaekjoonHub가 올린 풀이를 SQL / 알고리즘 폴더로 옮겨서 커밋
+name: 풀이 분류
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sort
+  cancel-in-progress: false
+
+jobs:
+  sort:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 분류 후 커밋
+        run: |
+          shopt -s nullglob
+          cats=""
+          for readme in 프로그래머스/*/*/README.md 백준/*/*/README.md; do
+            dir=$(dirname "$readme")
+            sql=("$dir"/*.sql)
+            if [ ${#sql[@]} -gt 0 ] || grep -qE '^코딩테스트 연습 > (SELECT|SUM, MAX, MIN|GROUP BY|IS NULL|JOIN|String, Date)$' "$readme"; then
+              cat=SQL
+            else
+              cat=알고리즘
+            fi
+            mkdir -p "$cat/$dir"
+            cp -a "$dir"/. "$cat/$dir"/
+            git rm -rq "$dir"
+            git add "$cat/$dir"
+            case " $cats " in *" $cat "*) ;; *) cats="$cats $cat";; esac
+          done
+          git diff --cached --quiet && exit 0
+          prefix=$(echo $cats | sed 's/ /][/g')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "[$prefix] $(git log -1 --format=%s)"
+          git push
